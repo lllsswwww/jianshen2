@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>健身记录 Pro (数据导出版)</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #007AFF;
+            --bg-color: #F2F2F7;
+            --card-bg: #FFFFFF;
+            --text-color: #333;
+            --success-color: #34C759;
+            --danger-color: #FF3B30;
+            --warning-color: #FF9500;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0; padding: 20px;
+            max-width: 600px; margin-left: auto; margin-right: auto;
+            padding-bottom: 120px;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        ::-webkit-scrollbar { display: none; }
+        .page { display: none; }
+        .page.active { display: block; animation: fadeIn 0.2s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        button { cursor: pointer; user-select: none; -webkit-touch-callout: none; outline: none; }
+        
+        .btn-main {
+            background-color: var(--primary-color); color: white; border: none; padding: 15px 40px; font-size: 1.1rem; border-radius: 50px; width: 85%; margin: 12px auto; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 10px rgba(0,122,255,0.3); font-weight: bold;
+        }
+        .btn-secondary { background-color: white; color: var(--primary-color); border: 1px solid var(--primary-color); }
+        .btn-export { background-color: var(--warning-color); color: white; border: none; box-shadow: 0 4px 10px rgba(255, 149, 0, 0.3); }
+
+        .top-bar {
+            background: #fff; padding: 15px; border-radius: 12px; margin-bottom: 15px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        select.part-select { font-size: 1.1rem; padding: 10px; border: 1px solid #eee; border-radius: 8px; width: 100%; background: #fff; -webkit-appearance: none; }
+        .select-wrapper { position: relative; width: 100%; }
+        .select-wrapper::after { content: '▼'; position: absolute; right: 15px; top: 50%; transform: translateY(-50%); font-size: 0.8rem; color: #aaa; pointer-events: none; }
+
+        .card { background: #fff; border-radius: 16px; padding: 15px; margin-bottom: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        .ex-name-select { width: 100%; font-size: 1.1rem; font-weight: bold; border: 1px solid #eee; border-radius: 8px; padding: 10px; background: #fff; -webkit-appearance: none; }
+
+        /* 快速添加按钮样式 */
+        .btn-quick-add {
+            background: #eef6ff; color: var(--primary-color); border: 1px solid var(--primary-color);
+            border-radius: 8px; width: 44px; height: 44px; font-size: 1.2rem; display: flex; align-items: center; justify-content: center;
+            margin-left: 8px; flex-shrink: 0;
+        }
+
+        .set-row { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px dashed #f0f0f0; }
+        .set-index { color: #999; font-weight: bold; width: 25px; text-align: center; font-size: 1rem; }
+        .input-wrap { flex: 1; display: flex; flex-direction: column; }
+        .input-label { font-size: 0.7rem; color: #aaa; text-align: center; margin-bottom: 2px; }
+        .weight-group { display: flex; align-items: stretch; border: 1px solid #eee; border-radius: 8px; overflow: hidden; }
+        .weight-group input { flex: 1; text-align: center; padding: 10px 0; border: none; font-size: 1.1rem; width: 50px; }
+        .weight-group select { background: #f9f9f9; border: none; border-left: 1px solid #eee; font-size: 0.8rem; color: #555; padding: 0 5px; width: 50px; text-align: center; }
+        .reps-input { width: 100%; text-align: center; padding: 10px 0; border: 1px solid #eee; border-radius: 8px; font-size: 1.1rem; box-sizing: border-box; }
+
+        .timer-btn { width: 80px; height: 54px; border-radius: 10px; border: none; font-weight: bold; display: flex; flex-direction: column; justify-content: center; align-items: center; font-size: 0.9rem; background-color: #E5E5EA; color: var(--primary-color); transition: all 0.2s; }
+        .timer-btn.running { background-color: var(--success-color); color: white; }
+        .timer-btn.finished { background-color: var(--danger-color); color: white; animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
+
+        .bottom-actions { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); width: 90%; max-width: 500px; display: flex; gap: 15px; z-index: 100; }
+        .action-btn { flex: 1; padding: 16px; border-radius: 14px; border: none; color: white; font-size: 1.05rem; font-weight: bold; box-shadow: 0 5px 15px rgba(0,0,0,0.15); }
+
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 2000; display: none; align-items: center; justify-content: center; backdrop-filter: blur(3px); }
+        .modal-box { background: white; width: 85%; max-width: 340px; border-radius: 20px; padding: 25px; text-align: center; animation: popIn 0.2s; position: relative; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+        @keyframes popIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .close-modal-x { position: absolute; top: 10px; right: 15px; font-size: 24px; color: #ccc; background: none; border: none; padding: 5px; }
+
+        .time-picker-wrap { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 25px 0; }
+        .tp-col { display: flex; flex-direction: column; align-items: center; }
+        .time-select { padding: 10px; font-size: 1.6rem; border: 2px solid #f0f0f0; border-radius: 12px; background: #fff; text-align: center; min-width: 80px; font-weight: bold; }
+
+        .lib-input-row { display: flex; gap: 10px; margin-bottom: 20px; }
+        .lib-input { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 8px; font-size: 1rem; }
+        .lib-add-btn { background: var(--success-color); color: white; border: none; padding: 0 15px; border-radius: 8px; font-weight: bold; white-space: nowrap; }
+        .lib-list { list-style: none; padding: 0; margin: 0; max-height: 50vh; overflow-y: auto; }
+        .lib-item { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 12px 15px; margin-bottom: 10px; border-radius: 10px; border-bottom: 1px solid #eee; }
+        .lib-del-btn { color: white; background: var(--danger-color); border: none; border-radius: 8px; width: 30px; height: 30px; line-height: 30px; text-align: center; padding: 0; font-size: 18px; font-weight: bold; }
+
+        .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; font-weight: bold; font-size: 1.2rem; }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; background: #fff; padding: 15px; border-radius: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        .cal-head { text-align: center; color: #bbb; font-size: 0.8rem; margin-bottom: 5px; }
+        .cal-cell { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 5px; border-radius: 8px; font-size: 0.95rem; position: relative; border: 1px solid transparent; }
+        .cal-cell.has-data { background-color: #f2f8ff; border-color: #dbeafe; color: var(--primary-color); cursor: pointer; }
+        .cal-cell.today .cal-num { background: var(--danger-color); color: white; width: 20px; height: 20px; border-radius: 50%; line-height: 20px; text-align: center; display: block; }
+        .cal-tag { font-size: 0.6rem; background: var(--primary-color); color: white; padding: 2px 4px; border-radius: 4px; margin-top: 4px; max-width: 90%; overflow: hidden; white-space: nowrap; }
+        .history-detail-list { text-align: left; max-height: 300px; overflow-y: auto; margin-top: 10px; border-top: 1px solid #eee; }
+        .history-detail-item { padding: 12px 0; border-bottom: 1px solid #eee; }
+
+        /* 导出模块样式 */
+        .date-input-group { margin-bottom: 20px; text-align: left; }
+        .date-input-group label { display: block; color: #666; margin-bottom: 8px; font-size: 0.9rem; }
+        .date-input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 10px; font-size: 1rem; box-sizing: border-box; background: #f9f9f9; }
+    </style>
+</head>
+<body>
+
+    <div id="page-home" class="page active">
+        <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 85vh;">
+            <h1 style="font-size: 2.5rem; margin-bottom: 10px;">🔥</h1>
+            <h2 style="margin-bottom: 40px;">铁馆记录 Pro</h2>
+            
+            <button class="btn-main" onclick="startNewWorkout()">
+                <span>💪</span> 开始训练
+            </button>
+            
+            <button class="btn-main btn-secondary" onclick="openCalendar()">
+                <span>📅</span> 训练日历
+            </button>
+            
+            <button class="btn-main btn-secondary" style="border-color:#aaa; color:#666;" onclick="openLibrary()">
+                <span>📚</span> 动作库管理
+            </button>
+
+            <button class="btn-main btn-export" onclick="openExportModal()">
+                <span>📊</span> 数据导出
+            </button>
+        </div>
+    </div>
+
+    <div id="page-workout" class="page">
+        <div class="top-bar">
+            <div style="flex:1;">
+                <label style="font-size:0.8rem; color:#999; display:block; margin-bottom:5px;">今日训练部位</label>
+                <div class="select-wrapper">
+                    <select id="body-part" class="part-select" onchange="refreshNewExercisesOptions()">
+                        <option value="肩部">🏋️ 肩部 (Shoulder)</option>
+                        <option value="手臂">💪 手臂 (Arm)</option>
+                        <option value="背部">🐢 背部 (Back)</option>
+                        <option value="胸部">🦍 胸部 (Chest)</option>
+                        <option value="腿部">🦵 腿部 (Leg)</option>
+                        <option value="全身">🔥 全身 (Full Body)</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div id="exercises-list" style="padding-bottom: 80px;"></div>
+
+        <div class="bottom-actions">
+            <button class="action-btn" style="background: var(--primary-color);" onclick="addExercise()">+ 加动作</button>
+            <button class="action-btn" style="background: var(--success-color);" onclick="openConfirmModal()">完成训练</button>
+        </div>
+    </div>
+
+    <div id="page-calendar" class="page">
+        <div class="top-bar">
+            <button onclick="goHome()" style="border:none; background:none; font-size:1.5rem;">🔙</button>
+            <h3 style="margin:0;">训练日志</h3>
+            <div style="width: 30px;"></div>
+        </div>
+        <div class="calendar-header">
+            <button onclick="changeMonth(-1)" style="border:none; background:none; font-size:1.5rem; color:var(--primary-color); padding:0 10px;">◀</button>
+            <span id="cal-month-title"></span>
+            <button onclick="changeMonth(1)" style="border:none; background:none; font-size:1.5rem; color:var(--primary-color); padding:0 10px;">▶</button>
+        </div>
+        <div id="calendar-grid" class="calendar-grid"></div>
+    </div>
+
+    <div id="page-library" class="page">
+        <div class="top-bar">
+            <button onclick="goHome()" style="border:none; background:none; font-size:1.5rem;">🔙</button>
+            <h3 style="margin:0;">动作库管理</h3>
+            <div style="width: 30px;"></div>
+        </div>
+        
+        <div style="background: white; padding: 15px; border-radius: 12px; margin-bottom: 20px;">
+            <label style="color:#666; font-size:0.9rem;">选择要编辑的部位：</label>
+            <div class="select-wrapper" style="margin-top:10px;">
+                <select id="lib-part-select" class="part-select" onchange="renderLibraryList()">
+                    <option value="肩部">肩部</option>
+                    <option value="手臂">手臂</option>
+                    <option value="背部">背部</option>
+                    <option value="胸部">胸部</option>
+                    <option value="腿部">腿部</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="lib-input-row">
+            <input type="text" id="new-ex-name" class="lib-input" placeholder="输入新动作名称...">
+            <button onclick="addLibraryItem()" class="lib-add-btn">添加</button>
+        </div>
+
+        <ul id="library-list" class="lib-list"></ul>
+    </div>
+
+    <div id="modal-timer" class="modal-overlay" onclick="handleOverlayClick(event, 'modal-timer')">
+        <div class="modal-box">
+            <button class="close-modal-x" onclick="closeModal('modal-timer')">×</button>
+            <h3>⏳ 休息时间</h3>
+            <div class="time-picker-wrap">
+                <div class="tp-col">
+                    <select id="timer-min" class="time-select"></select>
+                    <span style="font-size:0.8rem; color:#999; margin-top:5px;">分</span>
+                </div>
+                <div style="font-size:1.5rem; font-weight:bold; color:#ddd;">:</div>
+                <div class="tp-col">
+                    <select id="timer-sec" class="time-select"></select>
+                    <span style="font-size:0.8rem; color:#999; margin-top:5px;">秒</span>
+                </div>
+            </div>
+            <button onclick="confirmStartTimer()" class="action-btn" style="background:var(--primary-color); width:100%; position:static;">开始倒计时</button>
+        </div>
+    </div>
+
+    <div id="modal-detail" class="modal-overlay" onclick="handleOverlayClick(event, 'modal-detail')">
+        <div class="modal-box">
+            <button class="close-modal-x" onclick="closeModal('modal-detail')">×</button>
+            <h3 id="detail-date" style="margin-top:0;"></h3>
+            <div id="detail-part" style="color:var(--primary-color); font-weight:bold; margin-bottom:10px;"></div>
+            <div id="detail-content" class="history-detail-list"></div>
+        </div>
+    </div>
+
+    <div id="modal-confirm" class="modal-overlay">
+        <div class="modal-box">
+            <h3>🎉 结束训练？</h3>
+            <p style="color:#666; margin: 20px 0;">将保存记录并返回首页。</p>
+            <div style="display:flex; gap:10px;">
+                <button onclick="closeModal('modal-confirm')" class="action-btn" style="background:#f0f0f5; color:#333; position:static;">取消</button>
+                <button onclick="finishWorkout('manual')" class="action-btn" style="background:var(--success-color); position:static;">确认保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-export" class="modal-overlay" onclick="handleOverlayClick(event, 'modal-export')">
+        <div class="modal-box">
+            <button class="close-modal-x" onclick="closeModal('modal-export')">×</button>
+            <h3>📊 导出训练记录</h3>
+            <p style="color:#666; font-size:0.9rem; margin-bottom:20px;">生成 Excel 文件以分析训练进度</p>
+            
+            <div class="date-input-group">
+                <label>开始日期</label>
+                <input type="date" id="export-start" class="date-input">
+            </div>
+            <div class="date-input-group">
+                <label>结束日期</label>
+                <input type="date" id="export-end" class="date-input">
+            </div>
+
+            <button onclick="doExport()" class="action-btn" style="background:var(--warning-color); width:100%; position:static;">下载 Excel</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 全局变量 ---
+        let activeTimerBtnId = null; 
+        let timerRegistry = {}; 
+        let audioCtx = null;
+        let inactivityTimer = null;
+        const TIMEOUT_MS = 15 * 60 * 1000;
+        let currentCalDate = new Date();
+        let workoutDataMap = {};
+
+        // --- 动作库数据 ---
+        const LIB_KEY = 'exercise_lib_v3_final';
+        const defaultExercises = {
+            "手臂": ["坐姿哑铃弯举", "哑铃弯举", "杠铃弯举", "三头臂屈伸", "碎颅者"],
+            "肩部": ["哑铃侧平举", "哑铃推肩", "器械推肩", "哑铃飞鸟", "绳索面拉", "蝴蝶反向飞鸟"],
+            "胸部": ["杠铃卧推", "哑铃卧推", "斜板哑铃卧推", "器械夹胸"],
+            "腿部": ["杠铃深蹲", "哑铃深蹲", "倒蹬", "坐姿腿屈伸器"],
+            "背部": ["高位下拉", "龙门架绳索划船", "器械划船", "固定器械高位下拉"]
+        };
+
+        // --- 初始化 ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initTimePicker();
+            initLibraryData(); 
+            document.body.addEventListener('click', resetInactivity);
+            document.body.addEventListener('touchstart', resetInactivity);
+        });
+
+        // --- 动作库逻辑 ---
+        function initLibraryData() {
+            if(!localStorage.getItem(LIB_KEY)) {
+                localStorage.setItem(LIB_KEY, JSON.stringify(defaultExercises));
+            }
+        }
+        function getLibraryData() { return JSON.parse(localStorage.getItem(LIB_KEY) || '{}'); }
+        function saveLibraryData(data) { localStorage.setItem(LIB_KEY, JSON.stringify(data)); }
+        function openLibrary() { renderLibraryList(); switchPage('page-library'); }
+
+        function renderLibraryList() {
+            const part = document.getElementById('lib-part-select').value;
+            const lib = getLibraryData();
+            const list = lib[part] || [];
+            const ul = document.getElementById('library-list');
+            ul.innerHTML = '';
+            if(list.length === 0) { ul.innerHTML = '<li style="text-align:center; color:#999; padding:20px;">暂无动作，请添加</li>'; return; }
+            list.forEach((ex, index) => {
+                ul.innerHTML += `<li class="lib-item"><span style="font-weight:bold;">${ex}</span><button class="lib-del-btn" onclick="deleteLibraryItem('${part}', ${index})">×</button></li>`;
+            });
+        }
+
+        function addLibraryItem() {
+            const part = document.getElementById('lib-part-select').value;
+            const input = document.getElementById('new-ex-name');
+            const name = input.value.trim();
+            if(!name) return alert("请输入动作名称");
+            const lib = getLibraryData();
+            if(!lib[part]) lib[part] = [];
+            if(lib[part].includes(name)) return alert("动作已存在");
+            lib[part].push(name);
+            saveLibraryData(lib);
+            input.value = ''; 
+            renderLibraryList();
+        }
+
+        function deleteLibraryItem(part, index) {
+            if(!confirm("确定删除该动作吗？")) return;
+            const lib = getLibraryData();
+            if(lib[part]) { lib[part].splice(index, 1); saveLibraryData(lib); renderLibraryList(); }
+        }
+
+        // --- 快速添加 ---
+        function quickAddExercise(btn) {
+            const part = document.getElementById('body-part').value;
+            if(part === '全身') {
+                alert("请先在顶部选择具体的训练部位（如胸部、背部），才能添加新动作。");
+                return;
+            }
+            const name = prompt(`请输入新的"${part}"动作名称:`);
+            if(!name) return;
+            const lib = getLibraryData();
+            if(!lib[part]) lib[part] = [];
+            if(lib[part].includes(name)) {
+                alert("动作库里已经有这个动作了！");
+            } else {
+                lib[part].push(name);
+                saveLibraryData(lib);
+                alert(`"${name}" 已添加到动作库！`);
+            }
+            const wrapper = btn.previousElementSibling; 
+            const select = wrapper.querySelector('select');
+            let exists = false;
+            for(let i=0; i<select.options.length; i++) {
+                if(select.options[i].value === name) { exists = true; break; }
+            }
+            if(!exists) { const opt = new Option(name, name); select.add(opt); }
+            select.value = name; 
+        }
+
+        // --- 路由 ---
+        function switchPage(pageId) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById(pageId).classList.add('active');
+            if(pageId === 'page-workout') resetInactivity();
+            else clearTimeout(inactivityTimer);
+        }
+        function goHome() { switchPage('page-home'); }
+        function initTimePicker() {
+            const minSel = document.getElementById('timer-min');
+            const secSel = document.getElementById('timer-sec');
+            for(let i=0; i<=10; i++) minSel.add(new Option(i.toString().padStart(2,'0'), i));
+            for(let i=0; i<60; i+=5) secSel.add(new Option(i.toString().padStart(2,'0'), i));
+            minSel.value = 1; secSel.value = 30;
+        }
+
+        // --- 训练页逻辑 ---
+        function startNewWorkout() {
+            document.getElementById('exercises-list').innerHTML = '';
+            timerRegistry = {};
+            addExercise(); 
+            switchPage('page-workout');
+        }
+
+        function refreshNewExercisesOptions() { }
+
+        function addExercise() {
+            const part = document.getElementById('body-part').value;
+            const lib = getLibraryData();
+            let options = [];
+            if(part === '全身') { Object.values(lib).forEach(arr => options.push(...arr)); } 
+            else { options = lib[part] || []; }
+            let optionsHtml = options.map(op => `<option value="${op}">${op}</option>`).join('');
+            if(options.length === 0) optionsHtml = `<option value="">(空) 请添加动作</option>`;
+            const list = document.getElementById('exercises-list');
+            const exId = 'ex-' + Date.now();
+            const div = document.createElement('div');
+            div.className = 'card';
+            div.id = exId;
+            div.innerHTML = `
+                <div style="display:flex; align-items:center; margin-bottom:10px;">
+                    <div class="select-wrapper" style="flex:1;">
+                        <select class="ex-name-select ex-name" style="margin-bottom:0;">
+                            ${optionsHtml}
+                        </select>
+                    </div>
+                    <button class="btn-quick-add" onclick="quickAddExercise(this)">+</button>
+                </div>
+                <div id="${exId}-sets"></div>
+                <button onclick="addSet('${exId}')" style="width:100%; padding:12px; border:1px dashed #007AFF; background:#f0f7ff; color:#007AFF; border-radius:10px; margin-top:8px; font-weight:bold;">+ 加一组</button>
+            `;
+            list.appendChild(div);
+            addSet(exId);
+            setTimeout(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }), 100);
+        }
+
+        function addSet(exId) {
+            const container = document.getElementById(exId + '-sets');
+            const setIdx = container.children.length + 1;
+            const uniqueBtnId = `timer-btn-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`;
+            const div = document.createElement('div');
+            div.className = 'set-row';
+            let defMin = 1, defSec = 30, defUnit = 'KG';
+            const prevRow = container.lastElementChild;
+            if (prevRow) {
+                const prevBtn = prevRow.querySelector('.timer-btn');
+                if(prevBtn) { defMin = parseInt(prevBtn.dataset.min); defSec = parseInt(prevBtn.dataset.sec); }
+                const prevUnitSel = prevRow.querySelector('.val-unit');
+                if(prevUnitSel) defUnit = prevUnitSel.value;
+            }
+            div.innerHTML = `
+                <span class="set-index">${setIdx}</span>
+                <div class="input-wrap">
+                    <span class="input-label">重量</span>
+                    <div class="weight-group">
+                        <input type="number" class="val-weight" inputmode="decimal">
+                        <select class="val-unit">
+                            <option value="KG" ${defUnit==='KG'?'selected':''}>KG</option>
+                            <option value="LB" ${defUnit==='LB'?'selected':''}>LB</option>
+                        </select>
+                    </div>
+                </div>
+                <div style="width:10px;"></div>
+                <div class="input-wrap">
+                    <span class="input-label">次</span>
+                    <input type="number" class="val-reps" class="reps-input" inputmode="numeric">
+                </div>
+                <div style="width:15px;"></div>
+                <button id="${uniqueBtnId}" class="timer-btn" data-min="${defMin}" data-sec="${defSec}" onclick="handleTimerClick('${uniqueBtnId}')">
+                    <span class="t-icon" style="font-size:1.2rem; margin-bottom:2px;">⏱</span>
+                    <span class="t-text" style="font-family:monospace;">${formatTime(defMin, defSec)}</span>
+                </button>
+            `;
+            container.appendChild(div);
+        }
+
+        // --- 计时器 ---
+        function formatTime(m, s) { return `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`; }
+        function handleTimerClick(btnId) {
+            if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            const btn = document.getElementById(btnId);
+            if(!btn) return;
+            if (btn.classList.contains('running')) { stopTimer(btnId); return; }
+            if (btn.classList.contains('finished')) { resetTimer(btnId); return; }
+            openTimerModal(btnId);
+        }
+        function openTimerModal(btnId) {
+            activeTimerBtnId = btnId;
+            const btn = document.getElementById(btnId);
+            document.getElementById('timer-min').value = parseInt(btn.dataset.min);
+            document.getElementById('timer-sec').value = parseInt(btn.dataset.sec);
+            document.getElementById('modal-timer').style.display = 'flex';
+        }
+        function confirmStartTimer() {
+            if(!activeTimerBtnId) return;
+            const m = parseInt(document.getElementById('timer-min').value);
+            const s = parseInt(document.getElementById('timer-sec').value);
+            const btn = document.getElementById(activeTimerBtnId);
+            btn.dataset.min = m; btn.dataset.sec = s;
+            closeModal('modal-timer');
+            runTimer(activeTimerBtnId, m * 60 + s);
+        }
+        function runTimer(btnId, totalSeconds) {
+            const btn = document.getElementById(btnId);
+            if(timerRegistry[btnId]) clearInterval(timerRegistry[btnId]);
+            btn.classList.add('running');
+            btn.querySelector('.t-icon').innerText = "⏳";
+            let timeLeft = totalSeconds;
+            const display = btn.querySelector('.t-text');
+            display.innerText = formatTime(Math.floor(timeLeft/60), timeLeft%60);
+            timerRegistry[btnId] = setInterval(() => {
+                timeLeft--;
+                if (timeLeft < 0) { timerFinished(btnId); } 
+                else { display.innerText = formatTime(Math.floor(timeLeft/60), timeLeft%60); }
+            }, 1000);
+        }
+        function stopTimer(btnId) {
+            const btn = document.getElementById(btnId);
+            if(timerRegistry[btnId]) clearInterval(timerRegistry[btnId]);
+            delete timerRegistry[btnId];
+            btn.classList.remove('running');
+            btn.querySelector('.t-icon').innerText = "⏱";
+            btn.querySelector('.t-text').innerText = formatTime(btn.dataset.min, btn.dataset.sec);
+        }
+        function resetTimer(btnId) {
+            const btn = document.getElementById(btnId);
+            btn.classList.remove('finished');
+            btn.querySelector('.t-icon').innerText = "⏱";
+            btn.querySelector('.t-text').innerText = formatTime(btn.dataset.min, btn.dataset.sec);
+        }
+        function timerFinished(btnId) {
+            const btn = document.getElementById(btnId);
+            if(timerRegistry[btnId]) clearInterval(timerRegistry[btnId]);
+            delete timerRegistry[btnId];
+            btn.classList.remove('running'); btn.classList.add('finished');
+            btn.querySelector('.t-text').innerText = "完成";
+            btn.querySelector('.t-icon').innerText = "🔔";
+            if(navigator.vibrate) navigator.vibrate([500, 200, 500]);
+            playBeep();
+        }
+        function playBeep() {
+            if(!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.type = 'sine'; osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+            osc.frequency.linearRampToValueAtTime(440, audioCtx.currentTime + 0.5);
+            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.5);
+        }
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+        function handleOverlayClick(e, id) { if(e.target === document.getElementById(id)) closeModal(id); }
+        function openConfirmModal() { document.getElementById('modal-confirm').style.display = 'flex'; }
+        
+        // --- 保存与日历 ---
+        function finishWorkout(type) {
+            const part = document.getElementById('body-part').value;
+            const exercises = [];
+            document.querySelectorAll('#exercises-list .card').forEach(card => {
+                const select = card.querySelector('.ex-name');
+                const name = select.value || select.options[select.selectedIndex].text;
+                const sets = [];
+                card.querySelectorAll('.set-row').forEach(row => {
+                    const w = row.querySelector('.val-weight').value;
+                    const u = row.querySelector('.val-unit').value;
+                    const r = row.querySelector('.val-reps').value;
+                    if(w && r) sets.push({w, u, r});
+                });
+                if(sets.length > 0) exercises.push({name, sets});
+            });
+
+            if(exercises.length > 0) {
+                const now = new Date();
+                const dateId = `${now.getFullYear()}-${now.getMonth()+1}-${now.getDate()}`;
+                const record = { dateId, timestamp: now.getTime(), part, data: exercises };
+                const history = JSON.parse(localStorage.getItem('my_workouts_v4') || '[]');
+                const filtered = history.filter(h => h.dateId !== dateId);
+                filtered.push(record);
+                localStorage.setItem('my_workouts_v4', JSON.stringify(filtered));
+            }
+            closeModal('modal-confirm');
+            goHome();
+            if(type === 'manual') alert('✅ 训练已记录');
+        }
+
+        function resetInactivity() {
+            if(inactivityTimer) clearTimeout(inactivityTimer);
+            if(document.getElementById('page-workout').classList.contains('active')) {
+                inactivityTimer = setTimeout(() => { alert('⏰ 超时自动保存'); finishWorkout('auto'); }, TIMEOUT_MS);
+            }
+        }
+
+        function loadHistoryData() {
+            const raw = localStorage.getItem('my_workouts_v4');
+            if(!raw) return {};
+            const arr = JSON.parse(raw);
+            const map = {};
+            arr.forEach(item => { map[item.dateId] = item; });
+            return map;
+        }
+
+        function openCalendar() {
+            workoutDataMap = loadHistoryData();
+            currentCalDate = new Date();
+            renderCalendar();
+            switchPage('page-calendar');
+        }
+
+        function changeMonth(offset) {
+            currentCalDate.setMonth(currentCalDate.getMonth() + offset);
+            renderCalendar();
+        }
+
+        function renderCalendar() {
+            const grid = document.getElementById('calendar-grid');
+            const title = document.getElementById('cal-month-title');
+            const year = currentCalDate.getFullYear();
+            const month = currentCalDate.getMonth();
+            title.innerText = `${year}年 ${month + 1}月`;
+            grid.innerHTML = '';
+            ['日','一','二','三','四','五','六'].forEach(d => grid.innerHTML += `<div class="cal-head">${d}</div>`);
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            for(let i=0; i<firstDay; i++) grid.innerHTML += `<div></div>`;
+            const today = new Date();
+            const isThisMonth = today.getFullYear()===year && today.getMonth()===month;
+            for(let d=1; d<=daysInMonth; d++) {
+                const did = `${year}-${month+1}-${d}`;
+                const data = workoutDataMap[did];
+                let html = `<div class="cal-cell ${data?'has-data':''} ${isThisMonth && today.getDate()===d ? 'today':''}" onclick="${data ? `showDetail('${did}')` : ''}"><span class="cal-num">${d}</span>`;
+                if(data) html += `<span class="cal-tag">${data.part}</span>`;
+                html += `</div>`;
+                grid.innerHTML += html;
+            }
+        }
+
+        function showDetail(did) {
+            const data = workoutDataMap[did];
+            if(!data) return;
+            document.getElementById('detail-date').innerText = did;
+            document.getElementById('detail-part').innerText = `${data.part} 训练`;
+            const list = document.getElementById('detail-content');
+            list.innerHTML = '';
+            data.data.forEach(ex => {
+                let setsHtml = ex.sets.map((s,i) => `<div style="font-size:0.85rem; color:#666; margin-left:10px;">${i+1}组: ${s.w} ${s.u} × ${s.r}</div>`).join('');
+                list.innerHTML += `<div class="history-detail-item"><div style="font-weight:bold; margin-bottom:4px;">${ex.name}</div>${setsHtml}</div>`;
+            });
+            document.getElementById('modal-detail').style.display = 'flex';
+        }
+
+        // --- 数据导出逻辑 ---
+        function openExportModal() {
+            const now = new Date();
+            const lastMonth = new Date();
+            lastMonth.setDate(now.getDate() - 30);
+            
+            // 格式化为 YYYY-MM-DD
+            document.getElementById('export-start').value = lastMonth.toISOString().split('T')[0];
+            document.getElementById('export-end').value = now.toISOString().split('T')[0];
+            
+            document.getElementById('modal-export').style.display = 'flex';
+        }
+
+        function doExport() {
+            const startStr = document.getElementById('export-start').value;
+            const endStr = document.getElementById('export-end').value;
+            
+            if(!startStr || !endStr) return alert("请选择完整的日期范围");
+            
+            const start = new Date(startStr); start.setHours(0,0,0,0);
+            const end = new Date(endStr); end.setHours(23,59,59,999);
+
+            if(start > end) return alert("开始日期不能晚于结束日期");
+
+            // 读取所有数据
+            const history = JSON.parse(localStorage.getItem('my_workouts_v4') || '[]');
+            const rows = [];
+
+            // 表头
+            rows.push(["日期", "部位", "动作名称", "组号", "重量", "单位", "次数", "估算1RM"]);
+
+            history.forEach(record => {
+                const recDate = new Date(record.dateId.replace(/-/g, '/')); // 兼容 Safari/iOS
+                
+                if (recDate >= start && recDate <= end) {
+                    record.data.forEach(ex => {
+                        ex.sets.forEach((s, i) => {
+                            // 简单的 1RM 估算 (Epley 公式)
+                            const w = parseFloat(s.w);
+                            const r = parseInt(s.r);
+                            let oneRM = 0;
+                            if(r === 1) oneRM = w;
+                            else if(r > 1) oneRM = Math.round(w * (1 + r/30));
+
+                            rows.push([
+                                record.dateId,
+                                record.part,
+                                ex.name,
+                                i + 1,
+                                s.w,
+                                s.u,
+                                s.r,
+                                oneRM || '-'
+                            ]);
+                        });
+                    });
+                }
+            });
+
+            if(rows.length <= 1) {
+                alert("该时间段内没有找到训练记录");
+                return;
+            }
+
+            // 生成 Excel
+            const ws = XLSX.utils.aoa_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "训练记录");
+            XLSX.writeFile(wb, `健身记录_${startStr}_至_${endStr}.xlsx`);
+            
+            closeModal('modal-export');
+        }
+    </script>
+</body>
+</html>
